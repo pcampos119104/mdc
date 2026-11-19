@@ -30,13 +30,13 @@ def member_list(request):
 
     if query:
         search_filter = (
-            Q(name__icontains=query)
+            Q(name__unaccent__icontains=query)
             | Q(email__icontains=query)
             | Q(cpf__icontains=query)
-            | Q(profession__icontains=query)
+            | Q(profession__unaccent__icontains=query)
             | Q(phone__icontains=query)
-            | Q(address__city__icontains=query)
-            | Q(address__district__icontains=query)
+            | Q(address__city__unaccent__icontains=query)
+            | Q(address__district__unaccent__icontains=query)
         )
 
         if query_digits:

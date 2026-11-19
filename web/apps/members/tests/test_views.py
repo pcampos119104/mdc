@@ -126,7 +126,7 @@ def test_member_list_renders_and_filters_by_search(rf, django_user_model, monkey
         birth_date="1990-01-02",
         email="maria@example.com",
         cpf="12345678900",
-        profession="Medica",
+        profession="Médica",
         phone="11999999999",
     )
     other_member = Member.objects.create(name="Joao Souza", email="joao@example.com")
