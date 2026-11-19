@@ -15,8 +15,9 @@ class ChildAdmin(admin.ModelAdmin):
         "contact_phone",
         "birth_date",
         "clothing_size",
+        "referred_by",
     )
-    search_fields = ("name", "mother_name", "contact_phone")
+    search_fields = ("name", "mother_name", "contact_phone", "referred_by")
 
 
 @admin.register(ChristmasSponsorship)

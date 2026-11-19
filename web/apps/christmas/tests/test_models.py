@@ -19,6 +19,7 @@ def test_child_can_be_created_with_required_fields():
         contact_phone="41999991234",
         birth_date=date(2018, 5, 12),
         clothing_size=8,
+        referred_by="Diácona Marta",
     )
 
     child.full_clean()
@@ -29,6 +30,7 @@ def test_child_can_be_created_with_required_fields():
     assert child.contact_phone == "41999991234"
     assert child.birth_date == date(2018, 5, 12)
     assert child.clothing_size == 8
+    assert child.referred_by == "Diácona Marta"
     assert str(child) == "Ana Silva"
 
 
@@ -86,6 +88,10 @@ def test_child_fields_expose_help_texts():
     assert (
         Child._meta.get_field("clothing_size").help_text
         == "Número do tamanho da roupa usada pela criança."
+    )
+    assert (
+        Child._meta.get_field("referred_by").help_text
+        == "Nome da pessoa que indicou a criança para a campanha."
     )
 
 

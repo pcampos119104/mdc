@@ -24,6 +24,7 @@ def test_child_form_accepts_brazilian_date_and_saves_child():
             "contact_phone": "(41) 99999-1234",
             "birth_date": "12/05/2018",
             "clothing_size": "8",
+            "referred_by": "Diácona Marta",
         }
     )
 
@@ -32,6 +33,7 @@ def test_child_form_accepts_brazilian_date_and_saves_child():
     assert child.birth_date == date(2018, 5, 12)
     assert child.clothing_size == 8
     assert child.contact_phone == "41999991234"
+    assert child.referred_by == "Diácona Marta"
 
 
 def test_christmas_forms_configure_date_mask_widgets():
@@ -290,25 +292,34 @@ def test_sponsorship_form_keeps_current_child_available_when_editing():
 
 
 @pytest.mark.django_db
-def test_christmas_sponsor_form_normalizes_contact_and_forces_special_type():
-    """External sponsor form should save a contact-only Natal Feliz registration."""
+def test_christmas_sponsor_form_saves_indication_and_forces_special_type():
+    """External sponsor form should save only supported Natal Feliz data."""
     form = ChristmasSponsorForm(
         data={
             "name": "Joana Externa",
-            "cpf": "123.456.789-01",
             "phone": "(11) 99999-9999",
-            "email": "joana@example.com",
+            "referred_by": "Pastora Maria",
             "is_active": "on",
         }
     )
 
     assert form.is_valid(), form.errors
     sponsor = form.save()
-    assert sponsor.cpf == "12345678901"
     assert sponsor.phone == "11999999999"
+    assert sponsor.referred_by == "Pastora Maria"
+    assert sponsor.cpf is None
+    assert sponsor.email == ""
     assert sponsor.registration_type == Member.RegistrationType.CHRISTMAS
     assert sponsor.is_church_member is False
     assert sponsor.include_in_birthday_list is False
+
+
+def test_christmas_sponsor_form_does_not_expose_cpf_or_email():
+    """External sponsor registrations should not collect CPF or email."""
+    form = ChristmasSponsorForm()
+
+    assert "cpf" not in form.fields
+    assert "email" not in form.fields
 
 
 @pytest.mark.django_db

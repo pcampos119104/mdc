@@ -29,7 +29,7 @@
         <form method="get" class="flex flex-col gap-3 md:flex-row md:items-end">
           <div class="flex-1">
             <label for="child-search" class="mb-2 block text-sm font-medium text-slate-900">Buscar crianças</label>
-            <input type="search" id="child-search" name="q" value="{{ query }}" placeholder="Nome da criança, da mãe ou telefone" class="block w-full rounded-lg border border-slate-300 bg-slate-50 p-3 text-sm text-slate-900 focus:border-blue-600 focus:ring-blue-600">
+            <input type="search" id="child-search" name="q" value="{{ query }}" placeholder="Nome da criança, da mãe, telefone ou indicação" class="block w-full rounded-lg border border-slate-300 bg-slate-50 p-3 text-sm text-slate-900 focus:border-blue-600 focus:ring-blue-600">
           </div>
           <button type="submit" class="inline-flex items-center justify-center rounded-lg bg-slate-950 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-200">Buscar</button>
           {% if query %}
@@ -49,6 +49,7 @@
                 <th scope="col" class="px-5 py-4 font-semibold">Data de nascimento</th>
                 <th scope="col" class="px-5 py-4 font-semibold">Idade</th>
                 <th scope="col" class="px-5 py-4 font-semibold">Tamanho da roupa</th>
+                <th scope="col" class="px-5 py-4 font-semibold">Indicação</th>
                 <th scope="col" class="px-5 py-4 text-right font-semibold">Ações</th>
               </tr>
             </thead>
@@ -68,6 +69,7 @@
                   <td class="px-5 py-4">{{ child.birth_date|date:"d/m/Y" }}</td>
                   <td class="px-5 py-4">{{ child.age }} ano{{ child.age|pluralize:"s" }}</td>
                   <td class="px-5 py-4">{{ child.clothing_size|default_if_none:"Não informado" }}</td>
+                  <td class="px-5 py-4">{{ child.referred_by|default:"Não informada" }}</td>
                   <td class="px-5 py-4 text-right">
                     <div class="flex justify-end gap-2">
                       <a href="{% url 'christmas:child_detail' child.pk %}" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-blue-100">Ver</a>
@@ -78,7 +80,7 @@
                 </tr>
               {% empty %}
                 <tr>
-                  <td colspan="7" class="px-5 py-12 text-center">
+                  <td colspan="8" class="px-5 py-12 text-center">
                     <p class="text-base font-semibold text-slate-950">Nenhuma criança encontrada</p>
                     <p class="mt-2 text-sm text-slate-500">Crie um novo cadastro ou ajuste a busca.</p>
                   </td>

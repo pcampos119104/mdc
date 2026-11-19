@@ -23,8 +23,14 @@ def test_child_is_registered_in_admin():
         "contact_phone",
         "birth_date",
         "clothing_size",
+        "referred_by",
     )
-    assert child_admin.search_fields == ("name", "mother_name", "contact_phone")
+    assert child_admin.search_fields == (
+        "name",
+        "mother_name",
+        "contact_phone",
+        "referred_by",
+    )
 
 
 @pytest.mark.django_db

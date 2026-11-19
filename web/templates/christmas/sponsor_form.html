@@ -27,14 +27,13 @@
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div class="border-b border-slate-100 pb-4">
             <h2 class="text-lg font-semibold text-slate-950">Dados do padrinho</h2>
-            <p class="mt-1 text-sm text-slate-500">O nome é obrigatório. Os demais dados de contato são opcionais.</p>
+            <p class="mt-1 text-sm text-slate-500">O nome é obrigatório. O telefone e a indicação são opcionais.</p>
           </div>
 
           <div class="mt-5 grid gap-4 sm:grid-cols-2">
             <c-form.input :field="form.name" class="sm:col-span-2" />
-            <c-form.input :field="form.cpf" />
-            <c-form.input :field="form.phone" />
-            <c-form.input :field="form.email" class="sm:col-span-2" />
+            <c-form.input :field="form.phone" class="sm:col-span-2" />
+            <c-form.input :field="form.referred_by" class="sm:col-span-2" />
             <c-form.checkbox :field="form.is_active" class="sm:col-span-2" />
             <c-form.textarea :field="form.inactive_reason" class="sm:col-span-2" />
           </div>

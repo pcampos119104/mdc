@@ -73,12 +73,14 @@ class ChildForm(forms.ModelForm):
             "contact_phone",
             "birth_date",
             "clothing_size",
+            "referred_by",
         ]
         labels = {
             "name": "Nome completo da criança",
             "mother_name": "Nome completo da mãe",
             "birth_date": "Data de nascimento",
             "clothing_size": "Tamanho da roupa",
+            "referred_by": "Indicação",
         }
         widgets = {
             "birth_date": _brazilian_date_input(),
@@ -219,20 +221,6 @@ class ChristmasSponsorshipForm(forms.ModelForm):
 class ChristmasSponsorForm(forms.ModelForm):
     """Validate essential contact data for an external Natal Feliz sponsor."""
 
-    cpf = forms.CharField(
-        required=False,
-        max_length=14,
-        label="CPF",
-        widget=forms.TextInput(
-            attrs={
-                "autocomplete": "off",
-                "inputmode": "numeric",
-                "minlength": "11",
-                "pattern": "[0-9.-]{11,14}",
-                "title": "Informe um CPF com 11 dígitos.",
-            }
-        ),
-    )
     phone = forms.CharField(
         required=False,
         max_length=20,
@@ -251,10 +239,10 @@ class ChristmasSponsorForm(forms.ModelForm):
 
     class Meta:
         model = Member
-        fields = ["name", "cpf", "phone", "email", "is_active", "inactive_reason"]
+        fields = ["name", "phone", "referred_by", "is_active", "inactive_reason"]
         labels = {
             "name": "Nome completo",
-            "email": "E-mail",
+            "referred_by": "Indicação",
             "is_active": "Cadastro ativo",
             "inactive_reason": "Motivo da inativação",
         }
@@ -268,17 +256,6 @@ class ChristmasSponsorForm(forms.ModelForm):
         self.instance.registration_type = Member.RegistrationType.CHRISTMAS
         self.instance.is_church_member = False
         self.instance.include_in_birthday_list = False
-
-    def clean_cpf(self):
-        """Store CPF with digits only while accepting common masks."""
-        cpf = self.cleaned_data.get("cpf")
-        if not cpf:
-            return None
-
-        digits = _only_digits(cpf)
-        if len(digits) != 11:
-            raise forms.ValidationError("Informe um CPF com 11 dígitos.")
-        return digits
 
     def clean_phone(self):
         """Store phone numbers with digits only while accepting common masks."""

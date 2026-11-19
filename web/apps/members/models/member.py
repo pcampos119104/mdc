@@ -202,6 +202,12 @@ class Member(SoftDeleteModel):
         ],
         help_text="Telefone do membro com DDD e somente dígitos.",
     )
+    referred_by = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text="Nome da pessoa que indicou o participante para a campanha.",
+    )
     father_name = models.CharField(
         max_length=255,
         blank=True,

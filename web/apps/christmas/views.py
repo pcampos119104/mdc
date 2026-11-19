@@ -393,7 +393,7 @@ class ChristmasSponsorshipRemoveView(View):
 
 @christmas_admin_required
 def sponsor_list(request):
-    """Display external Natal Feliz sponsors, optionally filtered by contact data."""
+    """Display external sponsors filtered by name, phone, or indication."""
     query = request.GET.get("q", "").strip()
     query_digits = re.sub(r"\D", "", query)
     sponsors = Member.objects.christmas_registrations()
@@ -401,14 +401,11 @@ def sponsor_list(request):
     if query:
         search_filter = (
             Q(name__icontains=query)
-            | Q(cpf__icontains=query)
             | Q(phone__icontains=query)
-            | Q(email__icontains=query)
+            | Q(referred_by__icontains=query)
         )
         if query_digits:
-            search_filter |= Q(cpf__icontains=query_digits) | Q(
-                phone__icontains=query_digits
-            )
+            search_filter |= Q(phone__icontains=query_digits)
         sponsors = sponsors.filter(search_filter)
 
     paginator = Paginator(sponsors, 20)
@@ -557,7 +554,9 @@ def child_list(request):
 
     if query:
         search_filter = (
-            Q(name__icontains=query) | Q(mother_name__icontains=query)
+            Q(name__icontains=query)
+            | Q(mother_name__icontains=query)
+            | Q(referred_by__icontains=query)
         )
         if query_digits:
             search_filter |= Q(contact_phone__icontains=query_digits)

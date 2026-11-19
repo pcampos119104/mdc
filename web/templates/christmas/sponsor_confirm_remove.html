@@ -15,7 +15,7 @@
         <div class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
           <p><span class="font-semibold text-slate-950">Nome:</span> {{ sponsor.name }}</p>
           {% if sponsor.phone %}<p class="mt-2"><span class="font-semibold text-slate-950">Telefone:</span> {{ sponsor.phone }}</p>{% endif %}
-          {% if sponsor.email %}<p class="mt-2"><span class="font-semibold text-slate-950">E-mail:</span> {{ sponsor.email }}</p>{% endif %}
+          {% if sponsor.referred_by %}<p class="mt-2"><span class="font-semibold text-slate-950">Indicação:</span> {{ sponsor.referred_by }}</p>{% endif %}
         </div>
 
         <form method="post" class="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

@@ -42,6 +42,12 @@ class Child(SoftDeleteModel):
         null=True,
         help_text="Número do tamanho da roupa usada pela criança.",
     )
+    referred_by = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text="Nome da pessoa que indicou a criança para a campanha.",
+    )
 
     class Meta:
         ordering = ["name"]

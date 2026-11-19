@@ -1,9 +1,11 @@
 """Tests for members app models."""
 
 from datetime import date
+from importlib import import_module
 from io import BytesIO
 
 import pytest
+from django.apps import apps as django_apps
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
@@ -77,6 +79,32 @@ def test_member_record_can_represent_a_non_member():
     assert person.is_church_member is False
     assert person.include_in_birthday_list is False
     assert person.get_registration_type_display() == "Cadastro Natal Feliz"
+
+
+@pytest.mark.django_db
+def test_external_sponsor_contacts_are_cleared_by_migration():
+    """Contact cleanup migration should affect only Natal Feliz registrations."""
+    church_member = Member.objects.create(
+        name="Membro da igreja",
+        cpf="12345678901",
+        email="membro@example.com",
+    )
+    sponsor = Member.objects.create(
+        name="Padrinho externo",
+        registration_type=Member.RegistrationType.CHRISTMAS,
+        cpf="10987654321",
+        email="padrinho@example.com",
+    )
+    migration = import_module("apps.members.migrations.0003_member_referred_by")
+
+    migration.clear_external_sponsor_contacts(django_apps, None)
+
+    church_member.refresh_from_db()
+    sponsor.refresh_from_db()
+    assert church_member.cpf == "12345678901"
+    assert church_member.email == "membro@example.com"
+    assert sponsor.cpf is None
+    assert sponsor.email == ""
 
 
 @pytest.mark.django_db

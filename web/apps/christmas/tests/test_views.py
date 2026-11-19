@@ -706,21 +706,21 @@ def test_sponsorship_create_accepts_external_natal_feliz_sponsor(
 
 
 @pytest.mark.django_db
-def test_sponsor_list_shows_only_external_records_and_searches_contact(
+def test_sponsor_list_shows_only_external_records_and_searches_indication(
     client,
     django_user_model,
 ):
-    """Sponsor area should list special registrations without church members."""
+    """Sponsor area should search indications without listing church members."""
     staff_user = _create_user(django_user_model, is_staff=True)
     client.force_login(staff_user)
     matching = _create_external_sponsor(
         name="Joana Externa",
-        email="joana@example.com",
+        referred_by="Pastora Maria",
     )
     _create_external_sponsor(name="Outra Pessoa")
     church_member = _create_member(name="Joana da Igreja")
 
-    response = client.get(reverse("christmas:sponsor_list"), {"q": "joana@"})
+    response = client.get(reverse("christmas:sponsor_list"), {"q": "Pastora"})
     content = response.content.decode()
 
     assert response.status_code == 200
@@ -753,6 +753,9 @@ def test_sponsor_create_forces_special_registration_and_honors_local_next(
     ]
     assert 'name="name"' in get_content
     assert 'name="phone"' in get_content
+    assert 'name="referred_by"' in get_content
+    assert 'name="cpf"' not in get_content
+    assert 'name="email"' not in get_content
     assert 'name="registration_type"' not in get_content
 
     response = client.post(
@@ -762,6 +765,7 @@ def test_sponsor_create_forces_special_registration_and_honors_local_next(
             "cpf": "123.456.789-01",
             "phone": "(11) 99999-9999",
             "email": "joana@example.com",
+            "referred_by": "Pastora Maria",
             "is_active": "on",
             "next": return_url,
         },
@@ -773,22 +777,24 @@ def test_sponsor_create_forces_special_registration_and_honors_local_next(
     assert sponsor.registration_type == Member.RegistrationType.CHRISTMAS
     assert sponsor.is_church_member is False
     assert sponsor.include_in_birthday_list is False
+    assert sponsor.cpf is None
+    assert sponsor.email == ""
+    assert sponsor.referred_by == "Pastora Maria"
 
 
 @pytest.mark.django_db
-def test_sponsor_create_rejects_invalid_contact(client, django_user_model):
+def test_sponsor_create_rejects_invalid_phone(client, django_user_model):
     """Invalid contact data should re-render without creating a sponsor."""
     staff_user = _create_user(django_user_model, is_staff=True)
     client.force_login(staff_user)
 
     response = client.post(
         reverse("christmas:sponsor_create"),
-        {"name": "", "cpf": "123", "phone": "abc", "is_active": "on"},
+        {"name": "", "phone": "abc", "is_active": "on"},
     )
 
     assert response.status_code == 200
     content = response.content.decode()
-    assert "Informe um CPF com 11 dígitos." in content
     assert "Informe um telefone com 8 a 15 dígitos." in content
     assert not Member.objects.christmas_registrations().exists()
 
@@ -816,9 +822,8 @@ def test_sponsor_update_only_accepts_special_registrations(
         update_url,
         {
             "name": "Padrinho Atualizado",
-            "cpf": "",
             "phone": "1133334444",
-            "email": "",
+            "referred_by": "Diácono Pedro",
             "is_active": "on",
             "inactive_reason": "",
         },
@@ -828,6 +833,7 @@ def test_sponsor_update_only_accepts_special_registrations(
     sponsor.refresh_from_db()
     assert sponsor.name == "Padrinho Atualizado"
     assert sponsor.phone == "1133334444"
+    assert sponsor.referred_by == "Diácono Pedro"
     assert client.get(
         reverse("christmas:sponsor_update", args=[church_member.pk])
     ).status_code == 404
@@ -847,9 +853,8 @@ def test_sponsor_update_rejects_inactive_record_without_reason(
         reverse("christmas:sponsor_update", args=[sponsor.pk]),
         {
             "name": "Nome que não será salvo",
-            "cpf": "",
             "phone": "11999999999",
-            "email": "",
+            "referred_by": "Pastora Maria",
             "is_active": "",
             "inactive_reason": "",
         },
@@ -1104,6 +1109,23 @@ def test_child_list_renders_and_filters_by_contact_phone(
 
 
 @pytest.mark.django_db
+def test_child_list_filters_by_indication(client, django_user_model):
+    """Child list should find records by the person who referred them."""
+    staff_user = _create_user(django_user_model, is_staff=True)
+    client.force_login(staff_user)
+    matching_child = _create_child(referred_by="Diácona Marta")
+    other_child = _create_child(name="Beatriz Souza", referred_by="Pastor João")
+
+    response = client.get(reverse("christmas:child_list"), {"q": "Marta"})
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert matching_child.name in content
+    assert matching_child.referred_by in content
+    assert other_child.name not in content
+
+
+@pytest.mark.django_db
 def test_child_list_paginates_and_preserves_search_query(client, django_user_model):
     """Child list should paginate results and preserve its search query."""
     staff_user = _create_user(django_user_model, is_staff=True)
@@ -1147,6 +1169,7 @@ def test_child_create_page_renders_form(client, django_user_model):
     assert 'name="birth_date"' in content
     assert 'name="clothing_size"' in content
     assert 'name="contact_phone"' in content
+    assert 'name="referred_by"' in content
     assert 'placeholder="dd/mm/aaaa"' in content
     assert 'x-data="dateMask"' in content
     assert 'x-data="phoneMask"' in content
@@ -1168,6 +1191,7 @@ def test_child_create_saves_and_redirects_to_list(client, django_user_model):
             "contact_phone": "(41) 99999-1234",
             "birth_date": "12/05/2018",
             "clothing_size": "8",
+            "referred_by": "Diácona Marta",
         },
         follow=True,
     )
@@ -1180,6 +1204,7 @@ def test_child_create_saves_and_redirects_to_list(client, django_user_model):
     assert child.birth_date == date(2018, 5, 12)
     assert child.clothing_size == 8
     assert child.contact_phone == "41999991234"
+    assert child.referred_by == "Diácona Marta"
 
 
 @pytest.mark.django_db
@@ -1208,6 +1233,8 @@ def test_child_detail_renders_registration(client, django_user_model, monkeypatc
     staff_user = _create_user(django_user_model, is_staff=True)
     client.force_login(staff_user)
     child = _create_child()
+    child.referred_by = "Diácona Marta"
+    child.save(update_fields=["referred_by"])
 
     response = client.get(reverse("christmas:child_detail", args=[child.pk]))
     content = response.content.decode()
@@ -1219,6 +1246,7 @@ def test_child_detail_renders_registration(client, django_user_model, monkeypatc
     assert child.name in content
     assert child.mother_name in content
     assert child.contact_phone in content
+    assert child.referred_by in content
     assert "12/05/2018" in content
     assert "Idade" in content
     assert "8 anos" in content
@@ -1256,6 +1284,7 @@ def test_child_update_renders_existing_data_and_saves_changes(
             "contact_phone": "(41) 98888-5678",
             "birth_date": "20/06/2018",
             "clothing_size": "10",
+            "referred_by": "Pastora Maria",
         },
         follow=True,
     )
@@ -1273,6 +1302,7 @@ def test_child_update_renders_existing_data_and_saves_changes(
     assert child.birth_date == date(2018, 6, 20)
     assert child.clothing_size == 10
     assert child.contact_phone == "41988885678"
+    assert child.referred_by == "Pastora Maria"
 
 
 @pytest.mark.django_db
