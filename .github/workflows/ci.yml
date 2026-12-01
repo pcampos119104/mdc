@@ -10,6 +10,13 @@ on:
   push:
     branches: ["main"]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -48,6 +55,12 @@ jobs:
 
       - name: Run tests
         run: just test
+
+      - name: Build the production image
+        run: just prod-build
+
+      - name: Validate the production Compose file
+        run: docker compose -f compose.prod.yml config --quiet
 
       - name: Tear down the stack
         if: always()

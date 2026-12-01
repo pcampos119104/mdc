@@ -335,8 +335,38 @@ The error should appear in the configured Sentry project.
 
 GitHub Actions runs the test suite on pull requests and pushes to `main` using `.github/workflows/ci.yml`.
 
-When CI succeeds for a push to `main`, `.github/workflows/push-image.yml` builds `web/Dockerfile` and publishes the image to GitHub Container Registry as `ghcr.io/<owner>/<repo>:latest` and `ghcr.io/<owner>/<repo>:sha-<commit>`.
+When CI succeeds for a push to `main`, `.github/workflows/push-image.yml`
+builds `web/Dockerfile` and publishes the image to GitHub Container Registry as
+`ghcr.io/pcampos119104/mdc:latest` and
+`ghcr.io/pcampos119104/mdc:sha-<commit>`. After the image and its provenance
+attestation are available, the workflow requests a deployment from the Dokploy
+Compose API.
 
 Production database migrations are not moved to GitHub Actions; they are handled
 by the container startup flow when `DJANGO_RUN_MIGRATIONS=true` is configured
 for the application service.
+
+### Dokploy production deployment
+
+The production service definition is versioned in `compose.prod.yml`. Configure
+the Dokploy Compose service to use that file instead of an inline Compose
+definition, and disable Dokploy Auto Deploy. GitHub Actions triggers the deploy
+only after publishing a validated image.
+
+Create a GitHub environment named `production` with:
+
+- `DOKPLOY_URL` as an environment variable containing the Dokploy base URL,
+  including `https://` and without `/api`;
+- `DOKPLOY_COMPOSE_ID` as an environment variable containing the Compose
+  service identifier;
+- `DOKPLOY_API_KEY` as an environment secret.
+
+The Compose file uses `ghcr.io/pcampos119104/mdc:latest` by default and always
+pulls it during deployment. To pin or roll back production, set `APP_IMAGE` in
+Dokploy to an immutable `ghcr.io/pcampos119104/mdc:sha-<commit>` tag. Remove the
+override to resume deployments from `latest`.
+
+Keep all Django, database, email, Sentry, and S3 values configured in Dokploy.
+The existing PostgreSQL service, RustFS service, external `dokploy-network`, and
+host directory mounted at `/app/importacao` are not managed by this Compose
+file.
