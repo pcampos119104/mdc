@@ -37,6 +37,17 @@ Initial monorepo structure for a church member management system.
    - Admin: http://localhost:8000/admin/
    - Accounts: http://localhost:8000/accounts/login/
 
+### Local reports with Metabase
+
+Open http://localhost:3000/ and complete the initial setup. To add the local MDC
+database as a reporting source, choose **PostgreSQL** and enter host `db`, port
+`5432`, and the values of `DATABASE_NAME`, `DATABASE_USER`, and
+`DATABASE_PASSWORD` from your local `.env`.
+
+The `metabase_data` volume stores local accounts, saved questions, and dashboards
+between container recreations. For production, install Metabase with the Dokploy
+template and use a dedicated read-only credential for the MDC reporting source.
+
 ## Development workspace
 
 This project uses Herdr to organize the development workspace. Herdr must be
