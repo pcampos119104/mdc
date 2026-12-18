@@ -45,8 +45,41 @@ database as a reporting source, choose **PostgreSQL** and enter host `db`, port
 `DATABASE_PASSWORD` from your local `.env`.
 
 The `metabase_data` volume stores local accounts, saved questions, and dashboards
-between container recreations. For production, install Metabase with the Dokploy
-template and use a dedicated read-only credential for the MDC reporting source.
+between container recreations.
+
+### Metabase in Dokploy
+
+The `metabase` service in `mdc / production` uses the Dokploy Metabase template.
+It sets `MB_SITE_LOCALE=pt-BR` and stores its metadata in `metabaseappdb` on
+the project's managed PostgreSQL instance (`db`). Django continues to use
+`mdcdb` on the same instance. The service listens on internal port `3000`.
+
+In Dokploy's **Project Environment** for `mdc`, `DATABASE_URL` is Django's
+existing connection, and `DATABASE_HOST`, `DATABASE_PORT`,
+`METABASE_DATABASE_NAME`, `METABASE_DATABASE_USER`, and
+`METABASE_DATABASE_PASSWORD` configure Metabase's metadata connection.
+Each service references the relevant values with `${{project.VARIABLE_NAME}}`.
+Include both `mdcdb` and `metabaseappdb` in the PostgreSQL backup routine.
+
+Configure restricted HTTPS access before completing the first-admin setup,
+and use a dedicated read-only credential for the separate MDC reporting source.
+
+After connecting and syncing the MDC database, apply Portuguese field names and
+hide technical or personal fields from the visual query builder. Create an
+administrator API key in **Admin → Settings → Authentication → API Keys**, then
+run from the host (requires Python 3):
+
+```bash
+just metabase config https://metabase.example.com "$METABASE_API_KEY"
+```
+
+You can pass the key directly, or set `METABASE_API_KEY` and omit the key argument
+to keep the value out of command-line arguments and shell history. If multiple
+connections contain `public.members_member`, pass the exact connection name as
+the final argument, e.g. `just metabase config http://localhost:3000 "" "MDC Local"`
+with `METABASE_API_KEY` set. The command can be run again after a schema change.
+Field visibility is a display setting; restrict sensitive data at the database
+level when granting client access.
 
 ## Development workspace
 
@@ -197,9 +230,9 @@ SERVER_EMAIL=Comuna Bristol <noreply@your-domain.com>
 The sender domain must be verified in Resend before production emails can be
 delivered.
 
-## Weekly birthday reports
+## Monthly birthday reports
 
-Administrators and staff users can configure weekly birthday reports at:
+Administrators and staff users can configure monthly birthday reports at:
 
 ```text
 /settings/birthdays/
@@ -216,11 +249,17 @@ another infrastructure scheduler to run:
 python manage.py process_scheduled_birthday
 ```
 
-The command is safe to run repeatedly. It only processes the current weekly
-period after the configured send day at 02:00 in Django's configured timezone,
-and the database prevents duplicate
-automatic reports for the same period. Manual generation from the settings page
-can create another report for the same period for testing or correction.
+The command is safe to run repeatedly. It processes the current calendar month
+once the configured send day reaches 02:00 in Django's timezone. The default
+send day is the 1st; if a configured day does not exist in a shorter month,
+the report is due on that month's last day. The database prevents duplicate
+automatic reports for the same month. Manual generation from the settings page
+can create another report for the current month at any time.
+
+When upgrading from weekly reports, the migration sets the new send day to the
+1st and preserves recipients, the automatic-send setting, and report history.
+If automatic sending is enabled, the next scheduled command can generate the
+current month's report immediately, even if weekly reports already exist for it.
 
 Birthday images are rendered with Playwright Chromium. The Docker images install
 the Python `playwright` package, Chromium, and the required system libraries
@@ -299,6 +338,11 @@ equivalent Traefik service behavior is:
 Host(`s3.faramir.com.br`) -> RustFS S3 API :9000
 passHostHeader=true
 ```
+
+Traefik reaches the RustFS container on its Docker network, so the RustFS
+Compose does not need a `ports:` mapping for `9000`. Keep
+`RUSTFS_ADDRESS=0.0.0.0:9000` inside the container. Binding a published port to
+the host's LAN IP can break deployments when DHCP changes that address.
 
 After deployment, verify from the Django container using the application access
 key. This must succeed:

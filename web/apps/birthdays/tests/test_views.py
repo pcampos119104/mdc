@@ -25,8 +25,7 @@ def _settings_post_data(**overrides):
     """Return valid settings POST data."""
     data = {
         "is_enabled": "on",
-        "week_starts_on": "0",
-        "send_day": "0",
+        "send_day_of_month": "15",
         "recipients_text": "leader@example.com",
         "action": "save",
     }
@@ -66,7 +65,7 @@ def test_birthday_settings_requires_staff_access(client, django_user_model):
     response = client.get(url)
 
     assert response.status_code == 200
-    assert b"Aniversariantes da semana" in response.content
+    assert "Aniversariantes do mês" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -81,6 +80,7 @@ def test_birthday_settings_save_updates_singleton(client, django_user_model):
     assert response.status_code == 302
     assert response.headers["Location"] == reverse("birthdays:settings")
     assert settings_obj.is_enabled is True
+    assert settings_obj.send_day_of_month == 15
     assert settings_obj.recipients == ["leader@example.com"]
 
 

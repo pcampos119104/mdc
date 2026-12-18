@@ -9,7 +9,7 @@ from .models import BirthdayReport, BirthdayReportSettings
 class BirthdayReportSettingsAdmin(admin.ModelAdmin):
     """Admin interface for the singleton birthday report settings."""
 
-    list_display = ("is_enabled", "week_starts_on", "send_day", "updated_at")
+    list_display = ("is_enabled", "send_day_of_month", "updated_at")
 
     def has_add_permission(self, request):
         """Allow adding settings only while the singleton row does not exist."""

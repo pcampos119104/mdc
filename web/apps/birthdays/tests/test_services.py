@@ -1,6 +1,6 @@
 """Tests for birthday report services."""
 
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 from django.core.files.base import ContentFile
@@ -15,8 +15,6 @@ def _settings(**overrides):
     """Create birthday report settings for service tests."""
     defaults = {
         "is_enabled": True,
-        "week_starts_on": 0,
-        "send_day": 0,
         "recipients": ["leader@example.com"],
     }
     defaults.update(overrides)
@@ -46,25 +44,26 @@ def _patch_successful_generation_and_email(monkeypatch):
 
 
 @pytest.mark.django_db
-def test_create_birthday_report_stores_image_and_marks_email_sent(monkeypatch, settings, tmp_path):
-    """Report service should store the image before marking the e-mail as sent."""
+def test_manual_report_covers_current_month_and_sends_image(monkeypatch, settings, tmp_path):
+    """Manual generation should include birthdays anywhere in the current month."""
     settings.MEDIA_ROOT = tmp_path
     settings_obj = _settings()
     Member.objects.create(name="Maria Silva", birth_date=date(1990, 7, 22))
     captured = _patch_successful_generation_and_email(monkeypatch)
 
-    result = report_services.create_birthday_report(
+    result = report_services.process_manual_birthday_report(
         settings_obj,
-        date(2026, 7, 20),
-        date(2026, 7, 26),
-        is_automatic=True,
+        now=datetime(2026, 7, 15, 12),
     )
 
     report = result.report
     assert report.send_status == BirthdayReport.SendStatus.SENT
     assert report.member_count == 1
+    assert report.period_start == date(2026, 7, 1)
+    assert report.period_end == date(2026, 7, 31)
+    assert report.is_automatic is False
     assert report.recipients == ["leader@example.com"]
-    assert report.email_subject == "Aniversariantes da semana - 20/07/2026 a 26/07/2026"
+    assert report.email_subject == "Aniversariantes do mês - 01/07/2026 a 31/07/2026"
     assert report.image
     assert report.image.storage.exists(report.image.name)
     assert result.image_created is True

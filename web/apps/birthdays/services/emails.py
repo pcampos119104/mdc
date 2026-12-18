@@ -5,15 +5,24 @@ from django.core.mail import EmailMessage
 from django.utils import timezone
 from storages.backends.s3 import S3Storage
 
+from .dates import calculate_month_period
+
 
 class BirthdayReportEmailError(Exception):
     """Raised when the birthday report e-mail cannot be sent."""
 
 
+def _birthday_period_label(period_start, period_end):
+    """Keep weekly labels for previously generated reports."""
+    if (period_start, period_end) == calculate_month_period(period_start):
+        return "do mês"
+    return "da semana"
+
+
 def build_birthday_report_subject(period_start, period_end):
     """Build the subject used for birthday report e-mails."""
     return (
-        "Aniversariantes da semana - "
+        f"Aniversariantes {_birthday_period_label(period_start, period_end)} - "
         f"{period_start:%d/%m/%Y} a {period_end:%d/%m/%Y}"
     )
 
@@ -68,7 +77,8 @@ def send_birthday_report_email(report, *, image_content=None):
         report.period_end,
     )
     body = (
-        "Segue em anexo a imagem com os aniversariantes da semana "
+        "Segue em anexo a imagem com os aniversariantes "
+        f"{_birthday_period_label(report.period_start, report.period_end)} "
         f"de {report.period_start:%d/%m/%Y} a {report.period_end:%d/%m/%Y}."
     )
     message = EmailMessage(

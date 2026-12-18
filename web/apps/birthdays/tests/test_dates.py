@@ -1,77 +1,70 @@
 """Tests for birthday report date calculations."""
 
-from datetime import date, time, timezone as datetime_timezone
+from datetime import date, time, timedelta, timezone as datetime_timezone
 
 import pytest
 from django.utils import timezone
 
 from apps.birthdays.models import BirthdayReportSettings
 from apps.birthdays.services.dates import (
-    calculate_week_period,
+    calculate_month_period,
     is_scheduled_report_due,
     scheduled_datetime_for_period,
 )
 
 
-@pytest.mark.parametrize("week_starts_on", range(7))
-def test_calculate_week_period_for_each_week_start(week_starts_on):
-    """Weekly period should start on each configured weekday."""
-    reference_date = date(2026, 7, 22)
+@pytest.mark.parametrize(
+    ("reference_date", "last_day"),
+    [
+        (date(2026, 2, 15), 28),
+        (date(2028, 2, 15), 29),
+        (date(2026, 4, 30), 30),
+        (date(2026, 12, 31), 31),
+        (date(2027, 1, 1), 31),
+    ],
+)
+def test_calculate_month_period(reference_date, last_day):
+    """Each report should stay within its calendar month."""
+    period_start, period_end = calculate_month_period(reference_date)
 
-    period_start, period_end = calculate_week_period(reference_date, week_starts_on)
-
-    assert period_start.weekday() == week_starts_on
-    assert period_start <= reference_date <= period_end
-    assert (period_end - period_start).days == 6
-
-
-def test_calculate_week_period_crossing_month_boundary():
-    """Weekly period calculation should support month boundaries."""
-    period_start, period_end = calculate_week_period(date(2026, 8, 1), 4)
-
-    assert period_start == date(2026, 7, 31)
-    assert period_end == date(2026, 8, 6)
-
-
-def test_calculate_week_period_crossing_year_boundary():
-    """Weekly period calculation should support year boundaries."""
-    period_start, period_end = calculate_week_period(date(2026, 1, 1), 0)
-
-    assert period_start == date(2025, 12, 29)
-    assert period_end == date(2026, 1, 4)
+    assert period_start == reference_date.replace(day=1)
+    assert period_end == reference_date.replace(day=last_day)
 
 
 def test_scheduled_datetime_uses_configured_timezone():
     """Scheduled datetime should be aware in Django's active timezone."""
     with timezone.override("America/Sao_Paulo"):
         scheduled_at = scheduled_datetime_for_period(
-            date(2026, 7, 20),
-            week_starts_on=0,
-            send_day=2,
+            date(2026, 7, 31),
+            send_day_of_month=22,
         )
 
-    assert scheduled_at.tzinfo is not None
+    assert scheduled_at.utcoffset() == timedelta(hours=-3)
     assert scheduled_at.date() == date(2026, 7, 22)
     assert scheduled_at.time() == time(2, 0)
 
 
-def test_is_scheduled_report_due_respects_day_and_time():
-    """Scheduled processing should wait until the configured day and time."""
+@pytest.mark.parametrize("year, last_day", [(2026, 28), (2028, 29)])
+def test_is_scheduled_report_due_on_last_day_of_short_month(year, last_day):
+    """A send day of 31 should wait until 02:00 on the last day of February."""
     settings_obj = BirthdayReportSettings(
         is_enabled=True,
-        week_starts_on=0,
-        send_day=2,
+        send_day_of_month=31,
         recipients=["leader@example.com"],
     )
 
-    before_due, *_ = is_scheduled_report_due(
-        settings_obj,
-        now=timezone.datetime(2026, 7, 22, 1, 59, tzinfo=datetime_timezone.utc),
-    )
-    after_due, *_ = is_scheduled_report_due(
-        settings_obj,
-        now=timezone.datetime(2026, 7, 22, 2, 0, tzinfo=datetime_timezone.utc),
-    )
+    with timezone.override("UTC"):
+        scheduled_at = timezone.datetime(
+            year, 2, last_day, 2, 0, tzinfo=datetime_timezone.utc
+        )
+        before_due, *_ = is_scheduled_report_due(
+            settings_obj, now=scheduled_at - timedelta(minutes=1)
+        )
+        after_due, *_ = is_scheduled_report_due(settings_obj, now=scheduled_at)
+        next_month_due, *_ = is_scheduled_report_due(
+            settings_obj, now=scheduled_at + timedelta(days=1)
+        )
 
     assert before_due is False
     assert after_due is True
+    assert next_month_due is False

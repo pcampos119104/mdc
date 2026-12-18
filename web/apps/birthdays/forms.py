@@ -20,11 +20,13 @@ class BirthdayReportSettingsForm(forms.ModelForm):
 
     class Meta:
         model = BirthdayReportSettings
-        fields = ["is_enabled", "week_starts_on", "send_day"]
+        fields = ["is_enabled", "send_day_of_month"]
         labels = {
             "is_enabled": "Ativar envio automático",
-            "week_starts_on": "Início da semana",
-            "send_day": "Dia do envio",
+            "send_day_of_month": "Dia do mês para envio",
+        }
+        widgets = {
+            "send_day_of_month": forms.NumberInput(attrs={"min": 1, "max": 31}),
         }
 
     def __init__(self, *args, **kwargs):

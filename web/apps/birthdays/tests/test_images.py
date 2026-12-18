@@ -30,12 +30,13 @@ def test_birthday_image_entries_use_member_presigned_photo_url():
     entry = images.build_birthday_image_entries([member])[0]
     html = images.render_birthday_report_html(
         [member],
-        date(2026, 7, 20),
-        date(2026, 7, 26),
+        date(2026, 7, 1),
+        date(2026, 7, 31),
     )
 
     assert entry["photo_url"] == member.photo.url
     assert f'src="{member.photo.url}"' in html
+    assert "Aniversariantes do mês" in html
 
 
 def test_birthday_image_entries_use_default_photo_without_member_photo():

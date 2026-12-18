@@ -16,8 +16,8 @@ def test_send_birthday_report_email_uses_supplied_image_content(monkeypatch, set
     """New reports should be e-mailed without reopening their stored image."""
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     report = BirthdayReport.objects.create(
-        period_start=date(2026, 7, 20),
-        period_end=date(2026, 7, 26),
+        period_start=date(2026, 7, 1),
+        period_end=date(2026, 7, 31),
         recipients=["leader@example.com"],
     )
     report.image.name = "birthday_reports/2026/07/aniversariantes.jpg"
@@ -33,6 +33,8 @@ def test_send_birthday_report_email_uses_supplied_image_content(monkeypatch, set
 
     assert sent_at is not None
     assert len(mail.outbox) == 1
+    assert mail.outbox[0].subject == "Aniversariantes do mês - 01/07/2026 a 31/07/2026"
+    assert "aniversariantes do mês" in mail.outbox[0].body
     filename, content, mimetype = mail.outbox[0].attachments[0]
     assert filename == report.image_filename
     assert content == image_content
@@ -96,6 +98,7 @@ def test_send_birthday_report_email_downloads_stored_s3_image_with_get_object(
         period_start=date(2026, 7, 20),
         period_end=date(2026, 7, 26),
         recipients=["leader@example.com"],
+        email_subject="Relatório semanal original",
     )
     report.image.name = "birthday_reports/2026/07/aniversariantes.jpg"
     def unexpected_open(mode):
@@ -113,5 +116,7 @@ def test_send_birthday_report_email_downloads_stored_s3_image_with_get_object(
         }
     ]
     assert source_file.closed is True
+    assert mail.outbox[0].subject == "Relatório semanal original"
+    assert "aniversariantes da semana" in mail.outbox[0].body
     _filename, content, _mimetype = mail.outbox[0].attachments[0]
     assert content == b"stored-jpeg-content"

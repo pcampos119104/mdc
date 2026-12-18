@@ -12,7 +12,7 @@ from apps.birthdays.selectors import (
 )
 
 from ..models import BirthdayReport
-from .dates import calculate_week_period, get_local_now, is_scheduled_report_due
+from .dates import calculate_month_period, get_local_now, is_scheduled_report_due
 from .emails import (
     build_birthday_report_subject,
     sanitize_exception_message,
@@ -137,12 +137,9 @@ def create_birthday_report(settings_obj, period_start, period_end, *, is_automat
 
 
 def process_manual_birthday_report(settings_obj, now=None):
-    """Run the birthday report flow immediately for the current configured week."""
+    """Run the birthday report flow immediately for the current calendar month."""
     local_now = get_local_now(now)
-    period_start, period_end = calculate_week_period(
-        local_now.date(),
-        settings_obj.week_starts_on,
-    )
+    period_start, period_end = calculate_month_period(local_now.date())
     return create_birthday_report(
         settings_obj,
         period_start,

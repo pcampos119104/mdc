@@ -1,4 +1,4 @@
-"""Process the scheduled weekly birthday report."""
+"""Process the scheduled monthly birthday report."""
 
 from django.core.management.base import BaseCommand, CommandError
 
@@ -6,9 +6,9 @@ from apps.birthdays.services.reports import process_scheduled_birthday_report
 
 
 class Command(BaseCommand):
-    """Generate and e-mail the scheduled weekly birthday report when due."""
+    """Generate and e-mail the scheduled monthly birthday report when due."""
 
-    help = "Generate, store and e-mail the scheduled weekly birthday report when due."
+    help = "Generate, store and e-mail the scheduled monthly birthday report when due."
 
     def handle(self, *args, **options):
         """Run scheduled birthday processing and print clear operational logs."""

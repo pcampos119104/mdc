@@ -34,6 +34,11 @@ mng +command:
 test:
     docker compose run --rm web uv run pytest
 
+# Apply Portuguese reporting metadata to a Metabase instance
+[positional-arguments]
+metabase action url token="" database="":
+    @python3 scripts/metabase.py "$@"
+
 # Build the production Docker image locally
 prod-build:
     docker build -f web/Dockerfile -t mdc-web:prod web

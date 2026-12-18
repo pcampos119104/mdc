@@ -1,20 +1,9 @@
 """Models for birthday report settings and history."""
 
 from django.core.exceptions import ValidationError
-from django.core.validators import EmailValidator
+from django.core.validators import EmailValidator, MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
-
-
-WEEKDAY_CHOICES = [
-    (0, "Segunda-feira"),
-    (1, "Terça-feira"),
-    (2, "Quarta-feira"),
-    (3, "Quinta-feira"),
-    (4, "Sexta-feira"),
-    (5, "Sábado"),
-    (6, "Domingo"),
-]
 
 
 def validate_email_list(value):
@@ -39,27 +28,22 @@ def validate_email_list(value):
 
 
 class BirthdayReportSettings(models.Model):
-    """Store the global settings for weekly birthday report delivery."""
+    """Store the global settings for monthly birthday report delivery."""
 
     is_enabled = models.BooleanField(
         default=False,
         help_text="Indica se o envio automático de aniversariantes está ativo.",
     )
-    week_starts_on = models.PositiveSmallIntegerField(
-        choices=WEEKDAY_CHOICES,
-        default=0,
-        help_text="Dia considerado como início da semana de aniversariantes.",
-    )
-    send_day = models.PositiveSmallIntegerField(
-        choices=WEEKDAY_CHOICES,
-        default=0,
-        help_text="Dia da semana em que o e-mail deve ser enviado.",
+    send_day_of_month = models.PositiveSmallIntegerField(
+        default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(31)],
+        help_text="Escolha de 1 a 31. Se o dia não existir, o envio será no último dia do mês.",
     )
     recipients = models.JSONField(
         blank=True,
         default=list,
         validators=[validate_email_list],
-        help_text="Lista de destinatários do relatório semanal.",
+        help_text="Lista de destinatários do relatório mensal.",
     )
     created_at = models.DateTimeField(
         auto_now_add=True,
@@ -76,7 +60,7 @@ class BirthdayReportSettings(models.Model):
 
     def __str__(self):
         """Return a readable name for admin and shell displays."""
-        return "Configuração de aniversariantes da semana"
+        return "Configuração de aniversariantes do mês"
 
     def save(self, *args, **kwargs):
         """Keep a single global settings row by forcing a stable primary key."""
@@ -105,7 +89,7 @@ def birthday_report_upload_to(instance, filename):
 
 
 class BirthdayReport(models.Model):
-    """Store generated weekly birthday report images and e-mail status."""
+    """Store generated birthday report images and e-mail status."""
 
     class SendStatus(models.TextChoices):
         """Allowed delivery statuses for a birthday report."""

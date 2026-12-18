@@ -1,6 +1,6 @@
 {% extends "base/_base.html" %}
 
-{% block title %}Aniversariantes da semana | Comuna Bristol{% endblock %}
+{% block title %}Aniversariantes do mês | Comuna Bristol{% endblock %}
 
 {% block body_class %}bg-slate-50{% endblock %}
 
@@ -10,8 +10,8 @@
       <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p class="text-sm font-medium text-blue-700">Configurações</p>
-          <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950">Aniversariantes da semana</h1>
-          <p class="mt-2 max-w-2xl text-sm text-slate-600">Defina o período semanal, o agendamento e os destinatários que receberão a imagem por e-mail.</p>
+          <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950">Aniversariantes do mês</h1>
+          <p class="mt-2 max-w-2xl text-sm text-slate-600">O relatório cobre todo o mês atual. Configure quando e para quem enviar a imagem por e-mail.</p>
         </div>
         <a href="{% url 'birthdays:history' %}" class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-blue-100">Histórico</a>
       </div>
@@ -31,8 +31,7 @@
 
           <div class="mt-5 grid gap-4 sm:grid-cols-2">
             <c-form.checkbox :field="form.is_enabled" class="sm:col-span-2" />
-            <c-form.select :field="form.week_starts_on" />
-            <c-form.select :field="form.send_day" />
+            <c-form.input :field="form.send_day_of_month" />
           </div>
         </div>
 
