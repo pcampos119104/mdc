@@ -7,20 +7,16 @@ from django.db.models import Q
 from apps.members.models import Member
 
 
-def iter_period_dates(period_start, period_end):
-    """Yield all dates between period_start and period_end, inclusive."""
-    current_date = period_start
-    while current_date <= period_end:
-        yield current_date
-        current_date += timedelta(days=1)
-
-
 def get_birthday_members_for_period(period_start, period_end):
     """Return active members whose birthday day/month is inside the period."""
-    dates_by_month_day = {
-        (current_date.month, current_date.day): current_date
-        for current_date in iter_period_dates(period_start, period_end)
-    }
+    dates_by_month_day = {}
+    current_date = period_end
+    while current_date >= period_start:
+        # Keep the latest occurrence of each birthday for multi-year periods.
+        dates_by_month_day.setdefault((current_date.month, current_date.day), current_date)
+        if current_date == period_start or len(dates_by_month_day) == 366:
+            break
+        current_date -= timedelta(days=1)
 
     birthday_filter = Q()
     for month, day in dates_by_month_day:

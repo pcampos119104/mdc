@@ -8,6 +8,30 @@ from django.core.validators import EmailValidator
 from .models import BirthdayReportSettings
 
 
+class BirthdayReportPeriodForm(forms.Form):
+    """Validate the date range for a one-off birthday report."""
+
+    period_start = forms.DateField(
+        label="Data inicial",
+        input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
+    period_end = forms.DateField(
+        label="Data final",
+        input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
+
+    def clean(self):
+        """Require the end date to be on or after the start date."""
+        cleaned_data = super().clean()
+        period_start = cleaned_data.get("period_start")
+        period_end = cleaned_data.get("period_end")
+        if period_start and period_end and period_end < period_start:
+            self.add_error("period_end", "A data final deve ser igual ou posterior à data inicial.")
+        return cleaned_data
+
+
 class BirthdayReportSettingsForm(forms.ModelForm):
     """Validate the global birthday report settings form."""
 

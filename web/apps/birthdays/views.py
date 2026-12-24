@@ -1,16 +1,23 @@
 """Views for birthday report settings, history and actions."""
 
+import logging
+from io import BytesIO
+
 from django.contrib import messages
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from storages.backends.s3 import S3Storage
 
-from .forms import BirthdayReportSettingsForm
+from .forms import BirthdayReportPeriodForm, BirthdayReportSettingsForm
 from .models import BirthdayReport, BirthdayReportSettings
 from .permissions import birthday_admin_required
-from .selectors import get_latest_birthday_reports
+from .selectors import get_birthday_members_for_period, get_latest_birthday_reports
+from .services.images import generate_birthday_report_image
 from .services.reports import process_manual_birthday_report, resend_birthday_report
+
+logger = logging.getLogger(__name__)
 
 
 def _add_report_result_messages(request, result, *, manual=False, resend=False):
@@ -62,14 +69,53 @@ def birthday_settings(request):
     else:
         form = BirthdayReportSettingsForm(instance=settings_obj)
 
+    return _render_birthday_settings(request, form, BirthdayReportPeriodForm())
+
+
+def _render_birthday_settings(request, form, period_form):
+    """Render the settings page with both independent forms."""
     return render(
         request,
         "birthdays/settings.html",
         {
             "form": form,
+            "period_form": period_form,
             "latest_reports": get_latest_birthday_reports(),
         },
     )
+
+
+@birthday_admin_required
+@require_POST
+@never_cache
+def birthday_report_generate_once(request):
+    """Generate and download an image for the chosen period without sending e-mail."""
+    period_form = BirthdayReportPeriodForm(request.POST)
+    if period_form.is_valid():
+        period_start = period_form.cleaned_data["period_start"]
+        period_end = period_form.cleaned_data["period_end"]
+        members = get_birthday_members_for_period(period_start, period_end)
+
+        if not members:
+            period_form.add_error(None, "Não há aniversariantes no período selecionado.")
+        else:
+            try:
+                image = generate_birthday_report_image(
+                    members, period_start, period_end, title="Próximos aniversariantes"
+                )
+            except Exception:
+                logger.exception("Failed to generate a one-off birthday report")
+                period_form.add_error(None, "Não foi possível gerar a imagem dos aniversariantes.")
+            else:
+                return FileResponse(
+                    BytesIO(image),
+                    as_attachment=True,
+                    filename=f"aniversariantes_{period_start.isoformat()}_{period_end.isoformat()}.jpg",
+                    content_type="image/jpeg",
+                )
+
+    form = BirthdayReportSettingsForm(instance=BirthdayReportSettings.get_solo())
+    return _render_birthday_settings(request, form, period_form)
 
 
 @birthday_admin_required

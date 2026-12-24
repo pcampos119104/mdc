@@ -40,7 +40,9 @@ def build_birthday_image_entries(members):
     ]
 
 
-def render_birthday_report_html(members, period_start, period_end):
+def render_birthday_report_html(
+    members, period_start, period_end, *, title="Aniversariantes do mês"
+):
     """Render the birthday report HTML that will be captured as an image."""
     return render_to_string(
         "birthdays/birthday_report_image.html",
@@ -48,16 +50,19 @@ def render_birthday_report_html(members, period_start, period_end):
             "entries": build_birthday_image_entries(members),
             "period_start": period_start,
             "period_end": period_end,
+            "title": title,
             "tailwind_css": _read_tailwind_css(),
         },
     )
 
 
-def generate_birthday_report_image(members, period_start, period_end):
+def generate_birthday_report_image(
+    members, period_start, period_end, *, title="Aniversariantes do mês"
+):
     """Generate a JPEG image from the birthday report Django template."""
     from playwright.sync_api import sync_playwright
 
-    html = render_birthday_report_html(members, period_start, period_end)
+    html = render_birthday_report_html(members, period_start, period_end, title=title)
     browser = None
     with sync_playwright() as playwright:
         try:

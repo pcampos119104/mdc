@@ -8,6 +8,7 @@ app_name = "birthdays"
 
 urlpatterns = [
     path("", views.birthday_settings, name="settings"),
+    path("generate/", views.birthday_report_generate_once, name="generate_once"),
     path("history/", views.birthday_report_history, name="history"),
     path("reports/<int:pk>/image/", views.birthday_report_image, name="image"),
     path(

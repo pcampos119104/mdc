@@ -52,3 +52,18 @@ def test_get_birthday_members_orders_by_occurrence_and_name():
     members = get_birthday_members_for_period(date(2026, 7, 20), date(2026, 7, 26))
 
     assert members == [zelia, ana, maria]
+
+
+@pytest.mark.django_db
+def test_get_birthday_members_uses_latest_occurrence_across_multiple_years():
+    """Long periods include each member once and retain leap-day birthdays."""
+    leap_day = Member.objects.create(name="Maria", birth_date=date(2000, 2, 29))
+    june = Member.objects.create(name="Ana", birth_date=date(1990, 6, 30))
+
+    members = get_birthday_members_for_period(date(2023, 1, 1), date(2026, 6, 30))
+
+    assert members == [leap_day, june]
+    assert [member.birthday_occurrence for member in members] == [
+        date(2024, 2, 29),
+        date(2026, 6, 30),
+    ]

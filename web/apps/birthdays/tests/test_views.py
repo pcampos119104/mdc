@@ -5,10 +5,12 @@ from datetime import date
 import pytest
 from django.core.files.base import ContentFile
 from django.urls import reverse
+from pytest_django.asserts import assertTemplateUsed
 from storages.backends.s3 import S3Storage
 
 from apps.birthdays.models import BirthdayReport, BirthdayReportSettings
 from apps.birthdays.services.reports import BirthdayReportResult
+from apps.members.models import Member
 
 
 def _create_user(django_user_model, *, is_staff=False):
@@ -65,7 +67,10 @@ def test_birthday_settings_requires_staff_access(client, django_user_model):
     response = client.get(url)
 
     assert response.status_code == 200
-    assert "Aniversariantes do mês" in response.content.decode()
+    content = response.content.decode()
+    assert "Aniversariantes do mês" in content
+    assert "Gerar e baixar" in content
+    assert f'action="{reverse("birthdays:generate_once")}#geracao-avulsa"' in content
 
 
 @pytest.mark.django_db
@@ -113,6 +118,120 @@ def test_generate_now_post_saves_settings_and_runs_manual_service(
     assert response.status_code == 302
     assert response.headers["Location"] == reverse("birthdays:history")
     assert captured["recipients"] == ["manual@example.com"]
+
+
+@pytest.mark.django_db
+def test_generate_once_requires_staff_and_post(client, django_user_model):
+    """Only staff should be able to submit a one-off generation request."""
+    url = reverse("birthdays:generate_once")
+    response = client.post(url)
+    assert response.status_code == 302
+    assert response.headers["Location"].startswith(reverse("account_login"))
+
+    client.force_login(_create_user(django_user_model))
+    assert client.post(url).status_code == 403
+
+    client.force_login(_create_user(django_user_model, is_staff=True))
+    assert client.get(url).status_code == 405
+
+
+@pytest.mark.django_db
+def test_generate_once_downloads_selected_period(client, django_user_model, monkeypatch, mailoutbox):
+    """Download a future multi-month report without changing settings or sending e-mail."""
+    client.force_login(_create_user(django_user_model, is_staff=True))
+    schedule = BirthdayReportSettings.get_solo()
+    schedule.recipients = ["leader@example.com"]
+    schedule.save()
+    updated_at = schedule.updated_at
+    Member.objects.create(name="Antes", birth_date=date(1990, 2, 28))
+    Member.objects.create(name="Primeira", birth_date=date(1990, 3, 1))
+    Member.objects.create(name="Última", birth_date=date(1990, 6, 30))
+    Member.objects.create(name="Depois", birth_date=date(1990, 7, 1))
+
+    def render_image(members, period_start, period_end, *, title):
+        """Check inclusive dates and the members passed to the JPEG renderer."""
+        assert period_start == date(2090, 3, 1)
+        assert period_end == date(2090, 6, 30)
+        assert [member.name for member in members] == ["Primeira", "Última"]
+        assert title == "Próximos aniversariantes"
+        return b"jpeg-content"
+
+    monkeypatch.setattr("apps.birthdays.views.generate_birthday_report_image", render_image)
+    response = client.post(
+        reverse("birthdays:generate_once"),
+        {"period_start": "2090-03-01", "period_end": "2090-06-30"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["Content-Type"] == "image/jpeg"
+    assert response.headers["Content-Disposition"] == (
+        'attachment; filename="aniversariantes_2090-03-01_2090-06-30.jpg"'
+    )
+    assert b"".join(response.streaming_content) == b"jpeg-content"
+    schedule.refresh_from_db()
+    assert schedule.updated_at == updated_at
+    assert not mailoutbox
+    assert not BirthdayReport.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("period_start", "period_end", "error_field"),
+    [
+        ("2027-01-15", "2027-01-01", "period_end"),
+        ("2027-02-30", "2027-03-01", "period_start"),
+        ("", "2027-01-15", "period_start"),
+    ],
+)
+def test_generate_once_rejects_invalid_period(
+    client, django_user_model, period_start, period_end, error_field
+):
+    """Redisplay the settings page with a field error for invalid dates."""
+    client.force_login(_create_user(django_user_model, is_staff=True))
+    response = client.post(
+        reverse("birthdays:generate_once"),
+        {"period_start": period_start, "period_end": period_end},
+    )
+
+    assert response.status_code == 200
+    assertTemplateUsed(response, "birthdays/settings.html")
+    assert error_field in response.context["period_form"].errors
+    assert f'value="{period_end}"' in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_generate_once_shows_empty_period_message(client, django_user_model):
+    """A valid single-day period with no birthdays should display a message."""
+    client.force_login(_create_user(django_user_model, is_staff=True))
+    response = client.post(
+        reverse("birthdays:generate_once"),
+        {"period_start": "2027-01-15", "period_end": "2027-01-15"},
+    )
+
+    assert response.status_code == 200
+    assertTemplateUsed(response, "birthdays/settings.html")
+    assert "Não há aniversariantes no período selecionado." in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_generate_once_shows_rendering_error(client, django_user_model, monkeypatch):
+    """A rendering error should preserve the form and show a usable message."""
+    client.force_login(_create_user(django_user_model, is_staff=True))
+    Member.objects.create(name="Maria", birth_date=date(1990, 1, 15))
+
+    def fail_to_render(*args, **kwargs):
+        """Simulate an unavailable browser."""
+        raise RuntimeError("Browser unavailable")
+
+    monkeypatch.setattr("apps.birthdays.views.generate_birthday_report_image", fail_to_render)
+    response = client.post(
+        reverse("birthdays:generate_once"),
+        {"period_start": "2027-01-01", "period_end": "2027-01-15"},
+    )
+
+    assert response.status_code == 200
+    assertTemplateUsed(response, "birthdays/settings.html")
+    assert "Não foi possível gerar a imagem dos aniversariantes." in response.content.decode()
 
 
 @pytest.mark.django_db
